@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raise Hand</title>
+<style>
+  :root {
+    --bg: #f6f3ec; --card: #ffffff; --ink: #1f2a24; --muted: #6b7a70;
+    --leaf: #2f7d4f; --leaf-soft: #e3f1e8; --sun: #f2b632; --line: #e4ded1;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "SF Pro Rounded", system-ui, sans-serif;
+         background: var(--bg); color: var(--ink); }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 28px 24px 120px; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  h1 { font-size: 28px; margin: 0; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .pick { margin-top: 10px; font: inherit; font-size: 15px; padding: 8px 12px; border-radius: 10px;
+          border: 1px solid var(--line); background: var(--card); color: var(--ink); max-width: 100%; }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill { font-size: 12px; padding: 4px 10px; border-radius: 99px; background: #eee; color: var(--muted); }
+  .pill.ok { background: var(--leaf-soft); color: var(--leaf); }
+  .pill.bad { background: #fbe3e0; color: #a23a2c; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+          padding: 28px; margin-top: 22px; box-shadow: 0 1px 0 rgba(0,0,0,.02); }
+  .segtitle { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--leaf); font-weight: 600; }
+  .caption { font-size: 30px; line-height: 1.45; margin-top: 12px; min-height: 180px; }
+  .caption span { transition: color .12s, background .12s; border-radius: 6px; padding: 0 2px; }
+  .caption span.said { color: var(--ink); }
+  .caption span.todo { color: #b9c2bb; }
+  .caption span.now { background: #fff1c7; color: var(--ink); }
+
+  .steps { display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+  .step { font-size: 13px; padding: 6px 12px; border-radius: 10px; background: #f1ede4; color: var(--muted); }
+  .step.active { background: var(--leaf); color: #fff; }
+  .step.done { background: var(--leaf-soft); color: var(--leaf); }
+
+  .controls { display: flex; gap: 12px; margin-top: 22px; align-items: center; flex-wrap: wrap; }
+  button { font: inherit; border: 0; border-radius: 14px; padding: 14px 22px; font-size: 17px;
+           font-weight: 600; cursor: pointer; }
+  .primary { background: var(--leaf); color: #fff; }
+  .ghost { background: #ece7dc; color: var(--ink); }
+  button:disabled { opacity: .45; cursor: default; }
+
+  .hand { position: fixed; right: 28px; bottom: 28px; background: var(--sun); color: #3a2a00;
+          font-size: 22px; padding: 20px 28px; border-radius: 22px; box-shadow: 0 10px 30px rgba(0,0,0,.15); }
+  .hand.listening { background: #e4533c; color: #fff; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { transform: scale(1.04); } }
+  .hint { position: fixed; right: 32px; bottom: 100px; font-size: 12px; color: var(--muted); }
+
+  .qa { margin-top: 22px; display: none; }
+  .qa.show { display: block; }
+  .bubble { padding: 16px 20px; border-radius: 16px; font-size: 19px; line-height: 1.45; margin-top: 10px; }
+  .q { background: #f1ede4; }
+  .a { background: var(--leaf-soft); }
+  .who { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 4px; }
+  .shimmer { background: linear-gradient(90deg, #e3f1e8 25%, #f3faf5 50%, #e3f1e8 75%);
+             background-size: 200% 100%; animation: sh 1.2s infinite; color: var(--leaf); }
+  @keyframes sh { to { background-position: -200% 0; } }
+
+  .status { margin-top: 14px; font-size: 14px; color: var(--muted); min-height: 20px; }
+  footer { margin-top: 34px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="title">Loading…</h1>
+      <div class="sub">Ask a question any time. Press ✋ or the space bar.</div>
+      <select id="lessonPick" class="pick" aria-label="Choose a lesson"></select>
+    </div>
+    <div class="pills" id="pills"></div>
+  </header>
+
+  <div class="card">
+    <div class="segtitle" id="segtitle"></div>
+    <div class="caption" id="caption"></div>
+    <div class="steps" id="steps"></div>
+    <div class="controls">
+      <button class="primary" id="playBtn">▶ Start lesson</button>
+      <button class="ghost" id="renderBtn" style="display:none">Prepare lesson audio</button>
+    </div>
+    <div class="status" id="status"></div>
+
+    <div class="qa" id="qa">
+      <div class="bubble q"><div class="who">Question</div><div id="qText"></div></div>
+      <div class="bubble a" id="aBox"><div class="who">Answer</div><div id="aText"></div></div>
+    </div>
+  </div>
+
+  <footer>Voice cloned locally from my own recording · Runs 100% on this Mac · Answers come only from the study guide</footer>
+</div>
+
+<div class="hint">space bar</div>
+<button class="hand" id="handBtn">✋ Raise hand</button>
+
+<audio id="player" preload="auto"></audio>
+
+<script>
+const $ = id => document.getElementById(id);
+const player = $("player");
+let lesson = null, seg = 0, mode = "idle";   // idle | playing | listening | thinking | answering
+let recorder = null, chunks = [], resumeAt = 0, autoStop = null;
+
+async function check() {
+  try {
+    const s = await (await fetch("/api/check")).json();
+    const labels = { voicestudio: "VoiceStudio", voice: "Your voice", ollama: "Ollama", model: s.model_name || "Answer model" };
+    $("pills").innerHTML = Object.entries(labels)
+      .map(([k, l]) => `<span class="pill ${s[k] ? "ok" : "bad"}">${s[k] ? "✓" : "✗"} ${l}</span>`).join("");
+  } catch { $("pills").innerHTML = `<span class="pill bad">App server offline</span>`; }
+}
+
+let lessonId = new URLSearchParams(location.search).get("lesson") || "";
+async function loadLessons() {
+  const list = await (await fetch("/api/lessons")).json();
+  if (!lessonId && list.length) lessonId = list[0].id;
+  $("lessonPick").innerHTML = list.map(l => `<option value="${l.id}" ${l.id === lessonId ? "selected" : ""}>${l.title}</option>`).join("");
+  $("lessonPick").onchange = e => { location.search = "?lesson=" + encodeURIComponent(e.target.value); };
+}
+async function load() {
+  lesson = await (await fetch(`/api/lesson?id=${encodeURIComponent(lessonId)}`)).json();
+  $("title").textContent = lesson.title;
+  const ready = lesson.segments.every(s => s.audio) && lesson.resume_audio;
+  $("renderBtn").style.display = ready ? "none" : "inline-block";
+  $("playBtn").disabled = !ready;
+  if (!ready) $("status").textContent = "First, prepare the lesson audio in your voice (one time, a few minutes).";
+  drawSteps(); showSegment(seg);
+}
+
+function drawSteps() {
+  $("steps").innerHTML = lesson.segments.map((s, i) =>
+    `<span class="step ${i === seg ? "active" : i < seg ? "done" : ""}">${i + 1}. ${s.title}</span>`).join("");
+}
+
+function showSegment(i) {
+  const s = lesson.segments[i];
+  $("segtitle").textContent = `Part ${i + 1} of ${lesson.segments.length} · ${s.title}`;
+  const words = s.words.length ? s.words : s.text.split(/\s+/).map(w => ({ w }));
+  $("caption").innerHTML = words.map((w, k) => `<span class="todo" data-k="${k}">${w.w}</span>`).join(" ");
+}
+
+function highlight() {
+  if (lesson && mode === "playing") {
+    const t = player.currentTime, words = lesson.segments[seg].words;
+    const spans = $("caption").children;
+    for (let k = 0; k < words.length; k++) {
+      const cls = t >= words[k].e ? "said" : t >= words[k].s ? "now" : "todo";
+      if (spans[k] && spans[k].className !== cls) spans[k].className = cls;
+    }
+  }
+  requestAnimationFrame(highlight);
+}
+
+function playSegment(i, from = 0) {
+  seg = i; drawSteps(); showSegment(i);
+  player.src = lesson.segments[i].audio;
+  player.onloadedmetadata = () => { player.currentTime = from; player.play(); };
+  mode = "playing"; $("playBtn").textContent = "⏸ Pause";
+}
+
+player.onended = () => {
+  if (mode !== "playing") return;
+  if (seg < lesson.segments.length - 1) {
+    setTimeout(() => { if (mode === "playing") playSegment(seg + 1); }, 1500);
+  } else {
+    mode = "idle"; $("playBtn").textContent = "↺ Start over";
+    $("status").textContent = "Lesson complete. Nice work! 🌱";
+    seg = 0;
+  }
+};
+
+$("playBtn").onclick = () => {
+  if (mode === "playing") { player.pause(); mode = "idle"; $("playBtn").textContent = "▶ Resume"; return; }
+  if (mode !== "idle") return;
+  $("status").textContent = "";
+  if (player.src && player.currentTime > 0 && !player.ended) { player.play(); mode = "playing"; $("playBtn").textContent = "⏸ Pause"; }
+  else playSegment(seg);
+};
+
+$("renderBtn").onclick = async () => {
+  $("renderBtn").disabled = true;
+  // only what isn't ready yet, so an interrupted preparation picks up where it stopped
+  const jobs = [...lesson.segments.map((s, i) => s.audio ? null : String(i)).filter(x => x !== null),
+                ...(lesson.resume_audio ? [] : ["resume"])];
+  for (let j = 0; j < jobs.length; j++) {
+    $("status").textContent = `Recording part ${j + 1} of ${jobs.length} in your voice… (keep the Mac plugged in)`;
+    const r = await fetch(`/api/render/${encodeURIComponent(lessonId)}/${jobs[j]}`, { method: "POST" });
+    if (!r.ok) { $("status").textContent = "Something went wrong: " + (await r.text()).slice(0, 200); $("renderBtn").disabled = false; return; }
+  }
+  $("status").textContent = "Lesson ready. Press Start!";
+  await load();
+};
+
+// Rewind to the start of the sentence being spoken, so resuming sounds natural.
+function sentenceStart() {
+  const words = lesson.segments[seg].words, t = player.currentTime;
+  let k = words.findIndex(w => w.e > t); if (k < 0) k = words.length - 1;
+  while (k > 0 && !/[.!?]["')]?$/.test(words[k - 1].w)) k--;
+  return Math.max(0, (words[k] ? words[k].s : t - 3) - 0.05);
+}
+
+async function raiseHand() {
+  if (!lesson || $("playBtn").disabled) return;
+  if (mode === "listening") return stopListening();
+  if (mode === "thinking" || mode === "answering") return;
+  const wasLesson = !!player.src;
+  player.pause();
+  resumeAt = wasLesson ? sentenceStart() : 0;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    recorder = new MediaRecorder(stream); chunks = [];
+    recorder.ondataavailable = e => chunks.push(e.data);
+    recorder.onstop = () => { stream.getTracks().forEach(t => t.stop()); sendQuestion(); };
+    recorder.start();
+  } catch (e) { $("status").textContent = "Microphone blocked. Allow it in Safari, then try again."; return; }
+  mode = "listening";
+  $("handBtn").classList.add("listening"); $("handBtn").textContent = "⏹ Done asking";
+  $("qa").classList.add("show"); $("qText").textContent = "Listening…"; $("aText").textContent = "";
+  $("aBox").classList.remove("shimmer");
+  autoStop = setTimeout(stopListening, 15000);
+}
+
+function stopListening() {
+  clearTimeout(autoStop);
+  if (recorder && recorder.state === "recording") recorder.stop();
+  $("handBtn").classList.remove("listening"); $("handBtn").textContent = "✋ Raise hand";
+  mode = "thinking";
+}
+
+async function sendQuestion() {
+  $("qText").textContent = "…";
+  $("aBox").classList.add("shimmer"); $("aText").textContent = "Thinking…";
+  const fd = new FormData();
+  const type = (recorder.mimeType || "audio/webm");
+  fd.append("audio", new Blob(chunks, { type }), type.includes("mp4") ? "q.mp4" : "q.webm");
+  fd.append("segment", seg);
+  fd.append("lesson", lessonId);
+  try {
+    const r = await fetch("/api/ask", { method: "POST", body: fd });
+    if (!r.ok) throw new Error(await r.text());
+    const d = await r.json();
+    $("qText").textContent = d.question || "(didn't catch that)";
+    $("aBox").classList.remove("shimmer"); $("aText").textContent = d.answer;
+    mode = "answering";
+    if (d.audio) { const a = new Audio(d.audio); a.onended = resume; a.play(); }
+    else setTimeout(resume, Math.max(4000, d.answer.length * 60));   // text-only answer: give time to read
+
+  } catch (e) {
+    $("aBox").classList.remove("shimmer");
+    $("aText").textContent = "Hmm, something went wrong. " + String(e).slice(0, 160);
+    mode = "idle";
+  }
+}
+
+function resume() {
+  const go = () => { mode = "playing"; player.currentTime = resumeAt; player.play(); $("playBtn").textContent = "⏸ Pause"; };
+  if (!player.src) { mode = "idle"; return; }
+  const r = new Audio(lesson.resume_audio); r.onended = go; r.play();
+}
+
+$("handBtn").onclick = raiseHand;
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" && !["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) { e.preventDefault(); raiseHand(); }
+});
+
+check(); loadLessons().then(load); requestAnimationFrame(highlight);
+</script>
+</body>
+</html>

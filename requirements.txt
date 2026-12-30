@@ -1,0 +1,5 @@
+fastapi
+uvicorn
+httpx
+python-multipart
+mlx-whisper  # Apple Silicon fallback for speech-to-text
